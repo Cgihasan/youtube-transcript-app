@@ -9,40 +9,72 @@
 import type { VideoInfo } from "@/types";
 
 /**
- * Regex patterns covering the most common YouTube URL shapes.
- * Each capturing group grabs the 11-character video id.
- */
-const YOUTUBE_URL_PATTERNS: RegExp[] = [
-  // Standard watch URL: youtube.com/watch?v=ID
-  /(?:youtube\.com\/watch\?(?:.*&)?v=)([a-zA-Z0-9_-]{11})/,
-  // Short URL: youtu.be/ID
-  /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-  // Embed URL: youtube.com/embed/ID
-  /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-  // Shorts URL: youtube.com/shorts/ID
-  /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
-  // Legacy embed: youtube.com/v/ID
-  /(?:youtube\.com\/v\/)([a-zA-Z0-9_-]{11})/,
-  // Live URL: youtube.com/live/ID
-  /(?:youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
-];
-
-/**
  * Extract an 11-character YouTube video id from a URL or raw id string.
  * Returns `null` when no valid id can be found.
+ * Utilizes safe, native URL parsing to mitigate any ReDoS (Regular Expression Denial of Service) vulnerability.
  */
 export function extractVideoId(input: string): string | null {
   if (!input) return null;
   const trimmed = input.trim();
 
-  // Try each URL pattern first.
-  for (const pattern of YOUTUBE_URL_PATTERNS) {
-    const match = trimmed.match(pattern);
-    if (match && match[1]) return match[1];
+  // Guard against excessively long input to prevent DoS/memory pressure
+  if (trimmed.length > 2048) {
+    return null;
+  }
+
+  try {
+    let urlString = trimmed;
+    if (urlString.startsWith("//")) {
+      urlString = "https:" + urlString;
+    } else if (!/^https?:\/\//i.test(urlString)) {
+      if (
+        urlString.toLowerCase().includes("youtube.com") ||
+        urlString.toLowerCase().includes("youtu.be")
+      ) {
+        urlString = "https://" + urlString;
+      }
+    }
+
+    if (/^https?:\/\//i.test(urlString)) {
+      const parsed = new URL(urlString);
+      const hostname = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+
+      if (hostname === "youtube.com" || hostname === "m.youtube.com") {
+        // Standard watch URL: /watch?v=ID
+        if (parsed.pathname === "/watch") {
+          const v = parsed.searchParams.get("v");
+          if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) {
+            return v;
+          }
+        }
+
+        // Path-based URLs: /embed/ID, /shorts/ID, /v/ID, /live/ID
+        const pathParts = parsed.pathname.split("/").filter(Boolean);
+        if (pathParts.length >= 2) {
+          const [prefix, id] = pathParts;
+          if (["embed", "shorts", "v", "live"].includes(prefix)) {
+            const cleanedId = id.split(/[?#&]/)[0];
+            if (/^[a-zA-Z0-9_-]{11}$/.test(cleanedId)) {
+              return cleanedId;
+            }
+          }
+        }
+      } else if (hostname === "youtu.be") {
+        // Short URL: youtu.be/ID
+        const id = parsed.pathname.replace(/^\//, "").split(/[?#&]/)[0];
+        if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+          return id;
+        }
+      }
+    }
+  } catch {
+    // Fallback if URL parsing throws an error
   }
 
   // Allow pasting a bare 11-character video id.
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+    return trimmed;
+  }
 
   return null;
 }
