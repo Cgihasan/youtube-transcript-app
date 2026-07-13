@@ -1,0 +1,23 @@
+# dependencies
+node_modules
+.pnpm-store
+
+# Next.js build output
+.next
+out
+
+# logs
+*.log
+dev.log
+server.log
+
+# local env files
+.env*.local
+
+# prisma
+/prisma/*.db
+/prisma/*.db-journal
+
+# bun
+bun.lock
+bun.lockb
