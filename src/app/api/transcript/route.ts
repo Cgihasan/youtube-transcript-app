@@ -75,6 +75,17 @@ export async function POST(
     );
   }
 
+  // Enforce a strict length limit to protect against potential Denial of Service (DoS) attacks
+  if (url.length > 2048) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "The provided URL is too long.",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
@@ -129,7 +140,7 @@ export async function POST(
         error:
           code === "NO_TRANSCRIPT"
             ? "No transcript is available for this video. The creator may have disabled captions."
-            : `Failed to fetch the transcript: ${message}`,
+            : "An error occurred while fetching the transcript. Please try again later.", // Secure error message to prevent technical information exposure (CWE-209)
         code,
       },
       { status: 500 }
