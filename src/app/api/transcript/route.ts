@@ -75,6 +75,19 @@ export async function POST(
     );
   }
 
+  // Security Hardening: Enforce maximum input length to prevent potential Denial of Service (DoS)
+  // or catastrophic regular expression backtracking (ReDoS) from overly long inputs.
+  const MAX_URL_LENGTH = 2048;
+  if (url.length > MAX_URL_LENGTH) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "The provided URL exceeds the maximum allowed length of 2048 characters.",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
@@ -114,22 +127,21 @@ export async function POST(
   } catch (error) {
     console.error("[transcript] fetch failed:", error);
 
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to fetch the transcript. Please try again.";
+    const message = error instanceof Error ? error.message : "";
 
     // youtube-transcript throws a generic Error when transcripts are disabled.
     const code: ApiError["code"] = message.toLowerCase().includes("transcript")
       ? "NO_TRANSCRIPT"
       : "FETCH_FAILED";
 
+    // Security Hardening: Prevent information disclosure (stack traces, internal server errors,
+    // or internal upstream endpoint detail leaks) by returning clean, generic error messages.
     return NextResponse.json<ApiError>(
       {
         error:
           code === "NO_TRANSCRIPT"
             ? "No transcript is available for this video. The creator may have disabled captions."
-            : `Failed to fetch the transcript: ${message}`,
+            : "Failed to fetch the transcript. Please try again.",
         code,
       },
       { status: 500 }
