@@ -75,6 +75,17 @@ export async function POST(
     );
   }
 
+  // 🛡️ SECURITY: Validate input length to prevent Denial of Service (DoS) and ReDoS
+  if (url.length > 1000) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "URL is too long. Please provide a valid YouTube link (max 1000 characters).",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
@@ -112,24 +123,25 @@ export async function POST(
 
     return NextResponse.json<TranscriptResponse>({ video, transcript });
   } catch (error) {
+    // 🛡️ SECURITY: Log detailed error on the server, but return a safe, sanitized message to the client
+    // to prevent leakage of internal system or library details (Information Disclosure).
     console.error("[transcript] fetch failed:", error);
 
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to fetch the transcript. Please try again.";
+    const rawMessage = error instanceof Error ? error.message : "";
+    const isNoTranscript = rawMessage.toLowerCase().includes("transcript");
 
-    // youtube-transcript throws a generic Error when transcripts are disabled.
-    const code: ApiError["code"] = message.toLowerCase().includes("transcript")
+    const code: ApiError["code"] = isNoTranscript
       ? "NO_TRANSCRIPT"
       : "FETCH_FAILED";
 
+    const errorResponseMsg =
+      code === "NO_TRANSCRIPT"
+        ? "No transcript is available for this video. The creator may have disabled captions."
+        : "An unexpected error occurred while fetching the transcript. Please try again later.";
+
     return NextResponse.json<ApiError>(
       {
-        error:
-          code === "NO_TRANSCRIPT"
-            ? "No transcript is available for this video. The creator may have disabled captions."
-            : `Failed to fetch the transcript: ${message}`,
+        error: errorResponseMsg,
         code,
       },
       { status: 500 }
