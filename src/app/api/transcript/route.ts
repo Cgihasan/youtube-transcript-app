@@ -75,6 +75,18 @@ export async function POST(
     );
   }
 
+  // Security: Enforce a strict maximum length on user input to mitigate potential
+  // CPU-intensive Regular Expression Denial of Service (ReDoS) during extraction.
+  if (url.length > 2048) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "The provided URL exceeds the maximum allowed length of 2048 characters.",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
