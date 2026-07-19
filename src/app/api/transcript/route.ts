@@ -75,6 +75,17 @@ export async function POST(
     );
   }
 
+  // Defensive input validation: Limit URL length to mitigate DoS / ReDoS risks
+  if (url.length > 2048) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "The provided URL is too long. YouTube URLs must be under 2048 characters.",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
@@ -129,7 +140,7 @@ export async function POST(
         error:
           code === "NO_TRANSCRIPT"
             ? "No transcript is available for this video. The creator may have disabled captions."
-            : `Failed to fetch the transcript: ${message}`,
+            : "An error occurred while fetching the transcript. Please ensure the video is public, exists, and has captions enabled.",
         code,
       },
       { status: 500 }

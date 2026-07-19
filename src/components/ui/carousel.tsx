@@ -95,7 +95,10 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return
-    onSelect(api)
+    // Defer the initial selection update to avoid synchronous cascading renders inside useEffect
+    setTimeout(() => {
+      onSelect(api)
+    }, 0)
     api.on("reInit", onSelect)
     api.on("select", onSelect)
 
