@@ -72,6 +72,16 @@ export function TranscriptGenerator() {
       return;
     }
 
+    // Defensive input validation: Limit URL length to mitigate DoS / ReDoS risks
+    if (url.length > 2048) {
+      toast({
+        title: "URL is too long",
+        description: "YouTube URLs must be under 2048 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!isValidYouTubeUrl(url)) {
       toast({
         title: "Invalid URL",
@@ -161,6 +171,7 @@ export function TranscriptGenerator() {
                   disabled={loading}
                   autoComplete="off"
                   spellCheck={false}
+                  maxLength={2048}
                 />
               </div>
               <Button
