@@ -75,6 +75,17 @@ export async function POST(
     );
   }
 
+  // Defensive check: prevent potential DoS or regex backtracking issues from extremely long inputs
+  if (url.length > 2048) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "The provided URL is too long (maximum 2048 characters).",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
@@ -129,7 +140,7 @@ export async function POST(
         error:
           code === "NO_TRANSCRIPT"
             ? "No transcript is available for this video. The creator may have disabled captions."
-            : `Failed to fetch the transcript: ${message}`,
+            : "Failed to fetch the transcript. Please verify the URL or try again later.",
         code,
       },
       { status: 500 }

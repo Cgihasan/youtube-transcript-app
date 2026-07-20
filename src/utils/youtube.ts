@@ -96,6 +96,11 @@ export async function fetchVideoInfo(videoId: string): Promise<VideoInfo> {
     url,
   };
 
+  // Defense-in-depth: validate videoId strictly to prevent any SSRF or injection attempts
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+    return fallback;
+  }
+
   try {
     const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
       url

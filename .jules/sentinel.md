@@ -1,0 +1,4 @@
+## 2025-02-14 - Input Length Limits and Secure Error Handling in Transcript Fetching
+**Vulnerability:** The application was missing input length checks on user-provided YouTube URLs and leaked raw error messages to the client during transcript fetching failures.
+**Learning:** Without input length limitations, processing extremely long strings through regular expressions inside `extractVideoId` poses a Denial of Service (DoS) or Regular Expression Denial of Service (ReDoS) risk. Furthermore, directly returning raw `error.message` strings from catch blocks to the client leaks internal implementation/upstream dependency details.
+**Prevention:** Always enforce a reasonable length limit (e.g., 2048 characters) on all free-form text input fields before triggering regular expression checks or processing. Avoid exposing raw exceptions or error details in API responses; instead, log the details internally and present safe, generic messages to the end user.
