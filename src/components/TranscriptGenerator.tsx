@@ -72,6 +72,15 @@ export function TranscriptGenerator() {
       return;
     }
 
+    if (url.length > 2048) {
+      toast({
+        title: "URL is too long",
+        description: "The YouTube URL must not exceed 2048 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!isValidYouTubeUrl(url)) {
       toast({
         title: "Invalid URL",
