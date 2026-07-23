@@ -1,0 +1,7 @@
+node_modules
+.next
+*.log
+bun_output.txt
+npm_output.log
+dist
+build
