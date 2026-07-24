@@ -75,6 +75,17 @@ export async function POST(
     );
   }
 
+  // Prevent DoS/ReDoS by rejecting excessively long URL strings
+  if (url.length > 2000) {
+    return NextResponse.json<ApiError>(
+      {
+        error: "The YouTube URL is too long. It must be under 2000 characters.",
+        code: "BAD_REQUEST",
+      },
+      { status: 400 }
+    );
+  }
+
   const videoId = extractVideoId(url);
 
   if (!videoId) {
@@ -89,9 +100,20 @@ export async function POST(
   }
 
   try {
+    // Create a defensive fetch wrapper with a timeout of 10 seconds to avoid hanging requests
+    const timedFetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      return fetch(input, {
+        ...init,
+        signal: init?.signal ?? AbortSignal.timeout(10000),
+      });
+    };
+
     // Fetch transcript and metadata in parallel for speed.
     const [rawTranscript, video] = await Promise.all([
-      YoutubeTranscript.fetchTranscript(videoId, { lang: "en" }),
+      YoutubeTranscript.fetchTranscript(videoId, {
+        lang: "en",
+        fetch: timedFetch,
+      }),
       fetchVideoInfo(videoId),
     ]);
 
@@ -124,12 +146,24 @@ export async function POST(
       ? "NO_TRANSCRIPT"
       : "FETCH_FAILED";
 
+    let safeErrorMessage = "An unexpected error occurred while fetching the transcript.";
+
+    if (code === "NO_TRANSCRIPT") {
+      safeErrorMessage = "No transcript is available for this video. The creator may have disabled captions.";
+    } else if (
+      error instanceof Error &&
+      (error.constructor.name.startsWith("YoutubeTranscript") ||
+       message.toLowerCase().includes("transcript") ||
+       message.toLowerCase().includes("video") ||
+       message.toLowerCase().includes("caption"))
+    ) {
+      // Return safe, domain-specific messages, avoiding exposing arbitrary system/network details
+      safeErrorMessage = `Failed to fetch the transcript: ${message}`;
+    }
+
     return NextResponse.json<ApiError>(
       {
-        error:
-          code === "NO_TRANSCRIPT"
-            ? "No transcript is available for this video. The creator may have disabled captions."
-            : `Failed to fetch the transcript: ${message}`,
+        error: safeErrorMessage,
         code,
       },
       { status: 500 }
