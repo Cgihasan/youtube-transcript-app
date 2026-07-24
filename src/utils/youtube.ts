@@ -104,6 +104,8 @@ export async function fetchVideoInfo(videoId: string): Promise<VideoInfo> {
       headers: { Accept: "application/json" },
       // Allow caching by video id — metadata rarely changes.
       next: { revalidate: 3600 },
+      // Limit request lifetime to 10 seconds to prevent resource exhaustion
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!res.ok) return fallback;
